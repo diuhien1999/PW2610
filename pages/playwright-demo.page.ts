@@ -3,12 +3,14 @@ import { Locator, Page } from '@playwright/test';
 export class PlaywrightDemoPage {
     readonly todoInput: Locator;
     readonly todoList: Locator;
+    readonly todoLabels: Locator;
     readonly footerNavigation: Locator;
     readonly installationHeading: Locator;
 
     constructor(private page: Page) {
         this.todoInput = page.getByTestId('text-input');
         this.todoList = page.getByTestId('todo-list');
+        this.todoLabels = page.getByTestId('todo-item-label');
         this.footerNavigation = page.getByTestId('footer-navigation');
         this.installationHeading = page.getByRole('heading', { name: 'Installation' });
     }
