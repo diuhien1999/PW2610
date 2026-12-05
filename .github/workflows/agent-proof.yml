@@ -1,0 +1,124 @@
+name: Agent - Video Proof
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-proof-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  proof:
+    if: >-
+      startsWith(github.head_ref, 'agent/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      has_specs: ${{ steps.specs.outputs.has_specs }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find spec files changed by this PR
+        id: specs
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          SPECS=$(git diff --name-only --diff-filter=AM "origin/${BASE_REF}...HEAD" -- 'tests/e2e/*.spec.ts')
+          echo "Changed specs:"
+          if [ -n "$SPECS" ]; then
+            printf '%s\n' "$SPECS"
+            echo "has_specs=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "list<<EOF"
+              printf '%s\n' "$SPECS"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "<none>"
+            echo "has_specs=false" >> "$GITHUB_OUTPUT"
+            echo "list=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.specs.outputs.has_specs == 'true'
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Install dependencies, Chromium and ffmpeg
+        if: steps.specs.outputs.has_specs == 'true'
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Record specs (PROOF=1)
+        if: steps.specs.outputs.has_specs == 'true'
+        continue-on-error: true
+        env:
+          PROOF: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: proof-results/results.json
+          CHANGED_SPECS: ${{ steps.specs.outputs.list }}
+        run: |
+          mkdir -p proof-results/artifacts
+          mapfile -t SPECS <<< "$CHANGED_SPECS"
+          npx playwright test "${SPECS[@]}" \
+            --project=chromium --retries=0 --output=proof-results/artifacts --reporter=list,json
+
+      - name: Upload proof results
+        if: always() && steps.specs.outputs.has_specs == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-proof-results
+          path: proof-results/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: proof
+    if: needs.proof.outputs.has_specs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: agent-proof-publish-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-proof-results
+          path: proof-results
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Publish proof to PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/publish-proof.sh proof-results/results.json

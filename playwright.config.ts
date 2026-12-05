@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const proofMode = process.env.PROOF === '1';
+
 /**
  * Read environment variables from file.
  * https://github.com/motdotla/dotenv
@@ -25,11 +27,16 @@ export default defineConfig({
   reporter: 'html',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
+    ...(proofMode && {
+      launchOptions: { slowMo: 250 },
+      video: 'on',
+    }),
+
     /* Base URL to use in actions like `await page.goto('')`. */
     // baseURL: 'http://localhost:3000',
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
+    trace: proofMode ? 'on' : 'on-first-retry',
   },
 
   /* Configure projects for major browsers */
