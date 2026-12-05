@@ -39,7 +39,7 @@
 // })
 
 
-import { test, expect } from '../fixtures/heroku.fixture';
+import { test, expect } from '../../fixtures/heroku.fixture';
 
 test('login successfully with valid credentials', async ({ loginPage }) => {
     await loginPage.open();

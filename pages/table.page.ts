@@ -1,13 +1,11 @@
-import {Page,Locator} from '@playwright/test';
+import {Page} from '@playwright/test';
 
 type RowData = {
     firstname: string;
     lastname: string;
     due: string;
 }
-type TableData = {
-    [key: string]: RowData[];
-}
+
 export class TablePage {
 
     constructor(private page: Page) {
@@ -15,18 +13,20 @@ export class TablePage {
     }
 
     async open(): Promise<void> {
-        await this.page.goto('https://the-internet.herokuapp.com/tables');
+        await this.page.goto('https://the-internet.herokuapp.com/tables', { waitUntil: 'domcontentloaded', timeout: 60_000 });
     }
 
-    async getTableData(tableId: string): Promise<RowData[][]> {
-        const table = this.page.locator(`#${tableId}`);
-        const rows = table.locator('tbody tr');
+    async getTableData(tableId: string): Promise<RowData[]> {
+        const table = tableId === 'table1'
+            ? this.page.getByRole('table').first()
+            : this.page.getByRole('table').last();
+        const rows = table.getByRole('row');
         const rowCount = await rows.count();
-        const data: RowData[][] = [];
+        const data: RowData[] = [];
 
-        for (let i = 0; i < rowCount; i++) {
+        for (let i = 1; i < rowCount; i++) {
             const row = rows.nth(i);
-            const cells = row.locator('td');
+            const cells = row.getByRole('cell');
             const cellCount = await cells.count();
             const rowData: RowData = {
                 firstname: '',
