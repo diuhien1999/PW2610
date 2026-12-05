@@ -169,9 +169,9 @@ comment_id=$(
 )
 
 if [[ -n "$comment_id" ]]; then
-  gh api --method PATCH "repos/${REPO}/issues/comments/${comment_id}" \
-    --field "body@${comment_file}" >/dev/null
+  jq -n --rawfile body "$comment_file" '{body: $body}' |
+    gh api --method PATCH "repos/${REPO}/issues/comments/${comment_id}" --input - >/dev/null
 else
-  gh api --method POST "repos/${REPO}/issues/${PR_NUMBER}/comments" \
-    --field "body@${comment_file}" >/dev/null
+  jq -n --rawfile body "$comment_file" '{body: $body}' |
+    gh api --method POST "repos/${REPO}/issues/${PR_NUMBER}/comments" --input - >/dev/null
 fi

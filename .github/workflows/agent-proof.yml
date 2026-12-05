@@ -71,7 +71,9 @@ jobs:
           PROOF: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: proof-results/results.json
           CHANGED_SPECS: ${{ steps.specs.outputs.list }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
+          git show "origin/${BASE_REF}:playwright.config.ts" > playwright.config.ts
           mkdir -p proof-results/artifacts
           mapfile -t SPECS <<< "$CHANGED_SPECS"
           npx playwright test "${SPECS[@]}" \
