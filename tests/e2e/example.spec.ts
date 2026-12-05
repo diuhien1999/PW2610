@@ -11,10 +11,15 @@ test('get started link', async ({ playwrightDemoPage }) => {
   await expect(playwrightDemoPage.installationHeading).toBeVisible();
 });
 
-test('todo MVC', async ({ playwrightDemoPage }) => {
+test('adds five todos in the entered order', async ({ playwrightDemoPage, page }) => {
+  const todos = ['buy milk', 'walk the dog', 'clean the house', 'pay bills', 'call mom'];
+
   await playwrightDemoPage.openTodoMvc();
-  await playwrightDemoPage.addTodo('buy milk');
-  await playwrightDemoPage.addTodo('milk');
-  await expect(playwrightDemoPage.todoList).toContainText('buy milk');
+  for (const todo of todos) {
+    await playwrightDemoPage.addTodo(todo);
+  }
+
+  await expect(playwrightDemoPage.todoLabels).toHaveText(todos);
+  await expect(page).toHaveURL(/todomvc\.com\/examples\/react\/dist\/?/);
   await expect(playwrightDemoPage.footerNavigation).toBeVisible();
 });
