@@ -23,3 +23,18 @@ test('adds five todos in the entered order', async ({ playwrightDemoPage, page }
   await expect(page).toHaveURL(/todomvc\.com\/examples\/react\/dist\/?/);
   await expect(playwrightDemoPage.footerNavigation).toBeVisible();
 });
+
+test('edits the fourth todo successfully', async ({ playwrightDemoPage }) => {
+  const todos = ['buy milk', 'walk the dog', 'clean the house', 'pay bills', 'call mom'];
+  const editedTodos = [...todos];
+  editedTodos[3] = 'pay credit card';
+
+  await playwrightDemoPage.openTodoMvc();
+  for (const todo of todos) {
+    await playwrightDemoPage.addTodo(todo);
+  }
+
+  await playwrightDemoPage.editTodo(3, 'pay credit card');
+
+  await expect(playwrightDemoPage.todoLabels).toHaveText(editedTodos);
+});
